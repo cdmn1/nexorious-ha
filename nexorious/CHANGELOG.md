@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.102.0-ha15
+
+- Tighten catalogue import transaction error handling and migration sequence casting.
+
+
 ## 0.102.0-ha14
 
 - Add a catalogue import endpoint that stores provider identity and candidate release records without changing legacy IGDB IDs.

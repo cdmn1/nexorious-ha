@@ -1,5 +1,5 @@
 name: Nexorious
-version: 0.102.0-ha14
+version: 0.102.0-ha15
 slug: nexorious
 description: Self-hosted video game collection manager with bundled PostgreSQL
 url: https://github.com/cdmn1/nexorious-ha
