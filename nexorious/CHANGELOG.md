@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.102.0-ha05
+
+- Create and set ownership of `/run/postgresql` before starting PostgreSQL, fixing missing socket lock directory on startup.
+
+
 ## 0.102.0-ha04
 
 - Show a prominent NEXORIOUS-HA ASCII startup banner with the HA build and upstream version.
