@@ -488,6 +488,8 @@ function GameConfirmPage() {
     } catch { return null; }
   });
 
+  const [selectedReleaseId, setSelectedReleaseId] = React.useState<string>(() => selectedCatalogueCandidate?.releases?.[0]?.id ?? '');
+
   // Destination toggle: add to Library (default) or Wishlist
   const [destination, setDestination] = React.useState<'library' | 'wishlist'>('library');
 
@@ -556,6 +558,20 @@ function GameConfirmPage() {
     navigate({ to: '/games/add' });
   };
 
+  const attachSelectedRelease = async (userGameId: string, gameId: number) => {
+    if (!selectedCatalogueCandidate || !selectedReleaseId) return;
+    try {
+      await api.post('/games/catalogue/collection-release', {
+        user_game_id: userGameId,
+        game_id: gameId,
+        provider: selectedCatalogueCandidate.provider,
+        external_release_id: selectedReleaseId,
+      });
+    } catch {
+      toast.warning('Game added, but its selected physical edition could not be linked.');
+    }
+  };
+
   const handleSubmit = async () => {
     if ((!igdbId && !selectedCatalogueCandidate) || !resolvedGame) {
       toast.error('No game selected');
@@ -572,10 +588,11 @@ function GameConfirmPage() {
 
       if (destination === 'wishlist') {
         // Wishlist path: no platforms, set isWishlisted flag
-        await createUserGame.mutateAsync({
+        const userGame = await createUserGame.mutateAsync({
           gameId: importedGame.id,
           isWishlisted: true,
         });
+        await attachSelectedRelease(userGame.id, importedGame.id);
 
         toast.success(`Added "${resolvedGame.title}" to your wishlist!`);
         navigate({ to: '/wishlist' });
@@ -594,6 +611,8 @@ function GameConfirmPage() {
             };
           }),
         });
+
+        await attachSelectedRelease(userGame.id, importedGame.id);
 
         toast.success(`Added "${resolvedGame.title}" to your library!`);
 
@@ -649,6 +668,31 @@ function GameConfirmPage() {
 
       {/* Game Preview Card */}
       <GamePreviewCard game={resolvedGame} />
+
+      {selectedCatalogueCandidate?.releases?.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">Choose the physical release</CardTitle>
+            <p className="text-sm text-muted-foreground">
+              Select the regional/platform edition you own. The selected edition will be linked to this collection entry.
+            </p>
+          </CardHeader>
+          <CardContent>
+            <select
+              className="w-full rounded-md border bg-background p-2"
+              value={selectedReleaseId}
+              onChange={(event) => setSelectedReleaseId(event.target.value)}
+              disabled={isSubmitting}
+            >
+              {selectedCatalogueCandidate.releases.map((release: {id:string;platform?:string;region?:string;country?:string;release_date?:string;label?:string}) => (
+                <option key={release.id} value={release.id}>
+                  {[release.region, release.country, release.platform, release.release_date].filter(Boolean).join(' · ') || release.label || release.id}
+                </option>
+              ))}
+            </select>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Destination toggle */}
       <div className="flex gap-2" role="group" aria-label="Add destination">
