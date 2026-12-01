@@ -183,8 +183,17 @@ func priceChartingPlatform(slug string) (string, string) {
  platform = strings.ToUpper(platform[:1]) + platform[1:]
  lower := strings.ToLower(slug)
  region := ""
- if strings.HasPrefix(lower, "pal-") { region = "PAL" } else if strings.HasPrefix(lower, "jp-") || strings.HasPrefix(lower, "japan-") || strings.HasPrefix(lower, "japanese-") { region = "Japan" }
- if region != "" { platform = strings.TrimSpace(strings.TrimPrefix(platform, region+" ")) }
+ if strings.HasPrefix(lower, "pal-") {
+  region = "PAL"
+  platform = strings.TrimSpace(strings.TrimPrefix(platform, "Pal "))
+ } else if strings.HasPrefix(lower, "jp-") {
+  region = "Japan"
+  platform = strings.TrimSpace(strings.TrimPrefix(platform, "Jp "))
+ } else if strings.HasPrefix(lower, "japan-") || strings.HasPrefix(lower, "japanese-") {
+  region = "Japan"
+ } else if strings.Contains(lower, "famicom") {
+  region = "Japan"
+ }
  return platform, region
 }
 
