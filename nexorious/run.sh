@@ -35,22 +35,38 @@ log "Starting Home Assistant add-on..."
 mkdir -p /run/postgresql
 chown postgres:postgres /run/postgresql
 chmod 2775 /run/postgresql
+# Home Assistant writes configured add-on options to /data/options.json.
+# Keep the default when the option is absent, null, or empty, and trim
+# accidental surrounding whitespace before validating the path.
+BACKUP_PATH="/share/nexorious-backups"
 if [[ -f /data/options.json ]]; then
-  BACKUP_PATH="$(jq -r '.backup_path // "/share/nexorious-backups"' /data/options.json)"
+  CONFIGURED_BACKUP_PATH="$(jq -r '.backup_path // empty' /data/options.json)"
+  if [[ -n "$CONFIGURED_BACKUP_PATH" ]]; then
+    BACKUP_PATH="$CONFIGURED_BACKUP_PATH"
+  fi
   IGDB_CLIENT_ID="$(jq -r '.igdb_client_id // ""' /data/options.json)"
   IGDB_CLIENT_SECRET="$(jq -r '.igdb_client_secret // ""' /data/options.json)"
   LOG_LEVEL="$(jq -r '.log_level // "info"' /data/options.json)"
   MCP_ENABLED="$(jq -r '.mcp_enabled // true' /data/options.json)"
   UPDATE_CHECK_ENABLED="$(jq -r '.update_check_enabled // true' /data/options.json)"
   export IGDB_CLIENT_ID IGDB_CLIENT_SECRET LOG_LEVEL MCP_ENABLED UPDATE_CHECK_ENABLED
+else
+  log "WARNING: /data/options.json is missing; using default backup path."
 fi
-BACKUP_PATH="${BACKUP_PATH:-/share/nexorious-backups}"
+# Strip surrounding whitespace/newlines but preserve spaces inside directory names.
+BACKUP_PATH="${BACKUP_PATH#"\${BACKUP_PATH%%[![:space:]]*}"}"
+BACKUP_PATH="${BACKUP_PATH%"\${BACKUP_PATH##*[![:space:]]}"}"
+log "Configured backup_path resolves to: [${BACKUP_PATH}]"
 case "$BACKUP_PATH" in
   /share/*) ;;
-  *) log "ERROR: backup_path must be inside the Home Assistant /share mount (for example /share/nexorious-backups)."; exit 1 ;;
+  *) log "ERROR: backup_path must be inside the Home Assistant /share mount; resolved value was: [${BACKUP_PATH}]."; exit 1 ;;
 esac
-if [[ "$BACKUP_PATH" == *"/../"* || "$BACKUP_PATH" == */.. || "$BACKUP_PATH" == *"/./"* ]]; then
+if [[ "$BACKUP_PATH" == *"/../"* || "$BACKUP_PATH" == */.. || "$BACKUP_PATH" == *"/./" ]]; then
   log "ERROR: backup_path must not contain dot-directory components."
+  exit 1
+fi
+if [[ ! -d /share ]]; then
+  log "ERROR: the Home Assistant /share mount is not available inside this add-on."
   exit 1
 fi
 mkdir -p "$PGDATA" "$RUNTIME_DIR" /data/storage/backups "$BACKUP_PATH" "$LEGENDARY_WORK_DIR"
