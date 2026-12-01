@@ -221,6 +221,24 @@ func priceChartingRowValue(doc *html.Node, wanted ...string) string {
   for child := n.FirstChild; child != nil && value == ""; child = child.NextSibling { walk(child) }
  }
  walk(doc)
+ if value != "" { return value }
+ var fallbackWalk func(*html.Node)
+ fallbackWalk = func(n *html.Node) {
+  if value != "" { return }
+  if n.Type == html.ElementNode {
+   text := htmlText(n)
+   lower := strings.ToLower(text)
+   for key := range wantedSet {
+    prefix := key + ":"
+    if strings.HasPrefix(lower, prefix) {
+     candidate := strings.TrimSpace(text[len(prefix):])
+     if candidate != "" && len(candidate) < 500 { value = candidate; return }
+    }
+   }
+  }
+  for child := n.FirstChild; child != nil && value == ""; child = child.NextSibling { fallbackWalk(child) }
+ }
+ fallbackWalk(doc)
  return value
 }
 func priceChartingDate(value string) *string {
