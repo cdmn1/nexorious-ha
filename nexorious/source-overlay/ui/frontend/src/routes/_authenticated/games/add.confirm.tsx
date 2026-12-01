@@ -509,7 +509,7 @@ function GameConfirmPage() {
         platforms: selectedCatalogueCandidate.platforms ?? [], platform_ids: [],
         howlongtobeat_main: null, howlongtobeat_extra: null, howlongtobeat_completionist: null,
         user_game_id: null, user_game_is_wishlisted: null,
-      } as IGDBGameCandidate;
+      } as unknown as IGDBGameCandidate;
     }
     if (!igdbId) return null;
     try {
