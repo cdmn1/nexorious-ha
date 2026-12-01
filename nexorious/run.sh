@@ -62,7 +62,17 @@ EOF
 fi
 
 log "Starting bundled PostgreSQL..."
-su-exec postgres pg_ctl -D "$PGDATA" -l "$PGLOG" -w start
+if ! su-exec postgres pg_ctl -D "$PGDATA" -l "$PGLOG" -w start; then
+  log "ERROR: PostgreSQL did not start; printing its log for diagnosis."
+  if [[ -f "$PGLOG" ]]; then
+    tail -n 100 "$PGLOG" || true
+  else
+    log "PostgreSQL log file was not created: $PGLOG"
+    ls -ld "$PGDATA" || true
+    ls -la "$PGDATA" || true
+  fi
+  exit 1
+fi
 
 su-exec postgres psql -d postgres -v ON_ERROR_STOP=1 \
   -c "ALTER ROLE postgres WITH PASSWORD '$POSTGRES_PASSWORD';"
