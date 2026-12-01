@@ -25,6 +25,16 @@ stop_services() {
 trap stop_services EXIT TERM INT
 
 mkdir -p "$PGDATA" "$RUNTIME_DIR" /app/storage/backups "$LEGENDARY_WORK_DIR"
+# Home Assistant stores add-on options in /data/options.json. Export them as
+# environment variables expected by the upstream Nexorious process.
+if [[ -f /data/options.json ]]; then
+  IGDB_CLIENT_ID="$(jq -r '.igdb_client_id // ""' /data/options.json)"
+  IGDB_CLIENT_SECRET="$(jq -r '.igdb_client_secret // ""' /data/options.json)"
+  LOG_LEVEL="$(jq -r '.log_level // "info"' /data/options.json)"
+  MCP_ENABLED="$(jq -r '.mcp_enabled // true' /data/options.json)"
+  UPDATE_CHECK_ENABLED="$(jq -r '.update_check_enabled // true' /data/options.json)"
+  export IGDB_CLIENT_ID IGDB_CLIENT_SECRET LOG_LEVEL MCP_ENABLED UPDATE_CHECK_ENABLED
+fi
 chown -R postgres:postgres "$PGDATA"
 chown -R nexorious:nexorious "$RUNTIME_DIR" /app/storage "$LEGENDARY_WORK_DIR"
 
