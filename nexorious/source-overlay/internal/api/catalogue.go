@@ -212,7 +212,7 @@ func priceChartingRowValue(doc *html.Node, wanted ...string) string {
 }
 func priceChartingDate(value string) *string {
  value = strings.TrimSpace(value)
- for _, layout := range []string{"January 2, 2006", "Jan 2, 2006", "2006-01-02", "January 2006", "2006"} {
+ for _, layout := range []string{"January 2, 2006", "Jan 2, 2006", "2006-01-02"} {
   if parsed, err := time.Parse(layout, value); err == nil {
    result := parsed.Format("2006-01-02")
    return &result
