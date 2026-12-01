@@ -483,7 +483,6 @@ function GameConfirmPage() {
       if (!stored) return null;
       const candidate = JSON.parse(stored);
       if (candidate.provider !== catalogueProvider) return null;
-      sessionStorage.removeItem(SELECTED_GAME_STORAGE_KEY);
       return candidate;
     } catch { return null; }
   });
@@ -593,6 +592,7 @@ function GameConfirmPage() {
           isWishlisted: true,
         });
         await attachSelectedRelease(userGame.id, importedGame.id);
+        sessionStorage.removeItem(SELECTED_GAME_STORAGE_KEY);
 
         toast.success(`Added "${resolvedGame.title}" to your wishlist!`);
         navigate({ to: '/wishlist' });
@@ -613,6 +613,7 @@ function GameConfirmPage() {
         });
 
         await attachSelectedRelease(userGame.id, importedGame.id);
+        sessionStorage.removeItem(SELECTED_GAME_STORAGE_KEY);
 
         toast.success(`Added "${resolvedGame.title}" to your library!`);
 
