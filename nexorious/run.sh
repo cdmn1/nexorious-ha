@@ -103,6 +103,8 @@ if ! su-exec nexorious /app/nexorious ensure-db-role; then
 fi
 
 export PORT=8000
+# The Home Assistant direct web UI uses plain HTTP on the local network.
+export SESSION_COOKIE_SECURE=false
 export STORAGE_PATH=/data/storage
 export BACKUP_PATH=/data/storage/backups
 export LOG_LEVEL="${LOG_LEVEL:-info}"
