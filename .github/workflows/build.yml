@@ -66,6 +66,7 @@ jobs:
             NEXORIOUS_UPSTREAM_VERSION=0.102.0
           container-registry-password: ${{ secrets.GITHUB_TOKEN }}
           image: ${{ matrix.image }}
+          context: ./nexorious
           image-tags: |
             ${{ needs.init.outputs.version }}
           push: "true"
