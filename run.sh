@@ -60,6 +60,10 @@ su-exec postgres pg_ctl -D "$PGDATA" -l "$PGLOG" -w start
 # Unix socket. The application itself never connects as this superuser.
 su-exec postgres psql -d postgres -v ON_ERROR_STOP=1 \
   -c "ALTER ROLE postgres WITH PASSWORD '$POSTGRES_PASSWORD';"
+if ! su-exec postgres psql -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = 'nexorious'" | grep -q 1; then
+  log "Creating Nexorious database..."
+  su-exec postgres createdb -O postgres nexorious
+fi
 
 log "Preparing Nexorious database role..."
 export POSTGRES_PASSWORD
