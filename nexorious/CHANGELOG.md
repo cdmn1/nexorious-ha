@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.102.0-ha17
+
+- Route selected non-IGDB catalogue records through the new import endpoint while retaining the existing IGDB confirmation flow.
+
+
 ## 0.102.0-ha16
 
 - Add a source selector and cross-catalogue search results to the Add Game page; correct the page JSX.
