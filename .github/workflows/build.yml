@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - multi-catalogue
     tags:
       - "*-ha*"
   workflow_dispatch:
@@ -17,6 +18,7 @@ env:
   ARCHITECTURES: '["amd64"]'
   IMAGE_NAME: nexorious-ha
   UPSTREAM_VERSION: "0.102.0"
+  UPSTREAM_COMMIT: "3624ebc74ced2d8ee7507c14fea7db2082fd5144"
 
 permissions:
   contents: read
@@ -72,7 +74,8 @@ jobs:
           arch: ${{ matrix.arch }}
           build-args: |
             BUILD_FROM=ghcr.io/drzero42/nexorious:0.102.0
-            NEXORIOUS_UPSTREAM_VERSION=0.102.0
+            NEXORIOUS_UPSTREAM_VERSION=${{ env.UPSTREAM_VERSION }}
+            NEXORIOUS_UPSTREAM_COMMIT=${{ env.UPSTREAM_COMMIT }}
           container-registry-password: ${{ secrets.GITHUB_TOKEN }}
           image: ${{ matrix.image }}
           context: ./nexorious
