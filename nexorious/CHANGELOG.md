@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.102.0-ha03
+
+- Print the PostgreSQL startup log in Home Assistant logs if the database fails to start.
+
+
 ## 0.102.0-ha02
 
 - Fix PostgreSQL log file placement so the postgres service can create it.
