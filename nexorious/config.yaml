@@ -1,5 +1,5 @@
 name: Nexorious
-version: 0.102.0-ha05
+version: 0.102.0-ha06
 slug: nexorious
 description: Self-hosted video game collection manager with bundled PostgreSQL
 url: https://github.com/cdmn1/nexorious-ha
@@ -9,14 +9,11 @@ arch:
 startup: services
 boot: auto
 init: false
-ingress: true
-ingress_port: 8000
-panel_icon: mdi:gamepad-variant
-panel_title: Nexorious
+webui: http://[HOST]:[PORT:8000]
 ports:
-  8000/tcp: null
+  8000/tcp: 8000
 ports_description:
-  8000/tcp: Optional direct HTTP access (Ingress is enabled by default)
+  8000/tcp: Nexorious web interface
 map:
   - type: data
     read_only: false
