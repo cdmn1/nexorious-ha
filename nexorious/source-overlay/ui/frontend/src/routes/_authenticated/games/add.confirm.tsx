@@ -669,6 +669,11 @@ function GameConfirmPage() {
 
       {/* Game Preview Card */}
       <GamePreviewCard game={resolvedGame} />
+      {selectedCatalogueCandidate?.source_url && (
+        <p className="text-sm text-muted-foreground">
+          Catalogue source: <a className="underline" href={selectedCatalogueCandidate.source_url} target="_blank" rel="noreferrer">{selectedCatalogueCandidate.provider}</a>
+        </p>
+      )}
 
       {selectedCatalogueCandidate?.releases?.length > 0 && (
         <Card>
