@@ -1,0 +1,30 @@
+CREATE SEQUENCE IF NOT EXISTS games_catalogue_id_seq AS integer START WITH -1 INCREMENT BY -1 MINVALUE -2147483648 MAXVALUE -1 NO CYCLE;
+CREATE TABLE IF NOT EXISTS game_catalogue_sources (
+ id bigserial PRIMARY KEY,
+ game_id integer NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+ provider text NOT NULL,
+ external_id text NOT NULL,
+ source_url text,
+ created_at timestamptz NOT NULL DEFAULT now(),
+ UNIQUE(provider, external_id),
+ UNIQUE(game_id, provider)
+);
+CREATE TABLE IF NOT EXISTS game_releases (
+ id bigserial PRIMARY KEY,
+ game_id integer NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+ provider text NOT NULL,
+ external_release_id text NOT NULL,
+ platform text,
+ region text,
+ country text,
+ release_date date,
+ product_code text,
+ barcode text,
+ artwork_url text,
+ label text,
+ metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+ created_at timestamptz NOT NULL DEFAULT now(),
+ UNIQUE(game_id, provider, external_release_id)
+);
+CREATE INDEX IF NOT EXISTS idx_game_releases_game_id ON game_releases(game_id);
+CREATE INDEX IF NOT EXISTS idx_game_releases_region ON game_releases(region);
