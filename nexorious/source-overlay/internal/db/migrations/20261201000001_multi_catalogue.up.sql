@@ -1,4 +1,5 @@
-CREATE SEQUENCE IF NOT EXISTS games_catalogue_id_seq AS integer START WITH -1 INCREMENT BY -1 MINVALUE -2147483648 MAXVALUE -1 NO CYCLE;
+CREATE SEQUENCE IF NOT EXISTS games_catalogue_id_seq AS integer START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 NO CYCLE;
+SELECT setval('games_catalogue_id_seq', COALESCE((SELECT MAX(id) FROM games), 0) + 1, false);
 CREATE TABLE IF NOT EXISTS game_catalogue_sources (
  id bigserial PRIMARY KEY,
  game_id integer NOT NULL REFERENCES games(id) ON DELETE CASCADE,
