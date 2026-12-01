@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.102.0-ha10
+
+- Start the multi-catalogue development branch.
+- Build the Nexorious frontend and Go application from a pinned upstream source commit while retaining the official runtime image and Home Assistant PostgreSQL/persistence setup.
+- Add a dedicated integration design covering provider identities, regional releases, provider credentials, and data-retention constraints.
+
 ## 0.102.0-ha09
 
 - Make backup path option loading resilient to absent, empty, or whitespace-padded values.
