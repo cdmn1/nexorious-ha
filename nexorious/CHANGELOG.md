@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.102.0-ha16
+
+- Add a source selector and cross-catalogue search results to the Add Game page; correct the page JSX.
+
+
 ## 0.102.0-ha15
 
 - Tighten catalogue import transaction error handling and migration sequence casting.

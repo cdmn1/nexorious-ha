@@ -52,7 +52,7 @@ export function AddGamePage() {
         </div>
       </div>
 
-      <div className="max-w-2xl">{search}</div>>
+      <div className="max-w-2xl">{search}</div>
     </div>
   );
 }
