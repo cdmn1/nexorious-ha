@@ -29,3 +29,11 @@ CREATE TABLE IF NOT EXISTS game_releases (
 );
 CREATE INDEX IF NOT EXISTS idx_game_releases_game_id ON game_releases(game_id);
 CREATE INDEX IF NOT EXISTS idx_game_releases_region ON game_releases(region);
+
+CREATE TABLE IF NOT EXISTS user_game_releases (
+ user_game_id text NOT NULL REFERENCES user_games(id) ON DELETE CASCADE,
+ game_release_id bigint NOT NULL REFERENCES game_releases(id) ON DELETE CASCADE,
+ created_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(user_game_id, game_release_id)
+);
+CREATE INDEX IF NOT EXISTS idx_user_game_releases_release_id ON user_game_releases(game_release_id);
