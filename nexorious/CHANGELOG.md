@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.102.0-ha18
+
+- Add public PriceCharting catalogue search for non-price metadata without requiring an account or API key.
+- Preserve catalogue provider identity and PAL/Japan physical-release records; link the selected edition to each collection entry and show it on the game detail page.
+- Backfill existing games as IGDB sources and reserve positive internal IDs for non-IGDB catalogue records.
+- Add source attribution and keep PriceCharting valuation fields out of Nexorious.
+
+
 ## 0.102.0-ha17
 
 - Route selected non-IGDB catalogue records through the new import endpoint while retaining the existing IGDB confirmation flow.
