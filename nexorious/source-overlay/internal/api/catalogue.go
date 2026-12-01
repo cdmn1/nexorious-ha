@@ -14,10 +14,11 @@ import (
  "time"
 
  "github.com/labstack/echo/v5"
+ "github.com/uptrace/bun"
 )
 
-type CatalogueHandler struct { client *http.Client }
-func NewCatalogueHandler() *CatalogueHandler { return &CatalogueHandler{client:&http.Client{Timeout:15*time.Second}} }
+type CatalogueHandler struct { client *http.Client; db *bun.DB }
+func NewCatalogueHandler(db *bun.DB) *CatalogueHandler { return &CatalogueHandler{client:&http.Client{Timeout:15*time.Second},db:db} }
 
 type catalogueProvider struct { ID string `json:"id"`; Name string `json:"name"`; Configured bool `json:"configured"` }
 type catalogueRelease struct {
@@ -111,3 +112,34 @@ func (h *CatalogueHandler) searchPriceCharting(ctx context.Context,q string,limi
   out=append(out,catalogueCandidate{Provider:"pricecharting",ExternalID:id,Title:title,SourceURL:"https://www.pricecharting.com/",Platforms:platforms(console),Releases:[]catalogueRelease{release}});if len(out)>=limit{break}}
  return out,nil
 }
+
+
+type catalogueImportRequest struct { Candidate catalogueCandidate `json:"candidate"` }
+func (h *CatalogueHandler) HandleImport(c *echo.Context) error {
+ var req catalogueImportRequest
+ if err:=c.Bind(&req);err!=nil{return c.JSON(http.StatusBadRequest,map[string]string{"error":"invalid request body"})}
+ g:=req.Candidate
+ g.Provider=strings.ToLower(strings.TrimSpace(g.Provider));g.ExternalID=strings.TrimSpace(g.ExternalID);g.Title=strings.TrimSpace(g.Title)
+ if g.Title==""||g.ExternalID==""||(g.Provider!="thegamesdb"&&g.Provider!="mobygames"&&g.Provider!="pricecharting"){return c.JSON(http.StatusBadRequest,map[string]string{"error":"invalid catalogue candidate"})}
+ keyEnv:=map[string]string{"thegamesdb":"THEGAMESDB_API_KEY","mobygames":"MOBYGAMES_API_KEY","pricecharting":"PRICECHARTING_API_KEY"}[g.Provider]
+ if strings.TrimSpace(os.Getenv(keyEnv))==""{return c.JSON(http.StatusServiceUnavailable,map[string]string{"error":g.Provider+" API key is not configured"})}
+ ctx:=c.Request().Context()
+ var gameID int32
+ err:=h.db.RunInTx(ctx,nil,func(ctx context.Context,tx bun.Tx)error{
+  err:=tx.NewRaw("SELECT game_id FROM game_catalogue_sources WHERE provider = ? AND external_id = ?",g.Provider,g.ExternalID).Scan(ctx,&gameID)
+  if err==nil{return nil}
+  if err.Error()!="sql: no rows in result set" { /* pgx/bun reports sql.ErrNoRows; handled below by insert attempt */ }
+  var date any
+  if len(g.ReleaseDate)>=10 {date=g.ReleaseDate[:10]}
+  if err:=tx.NewRaw("INSERT INTO games (id,title,description,release_date,cover_art_url,last_updated,created_at) VALUES (nextval('games_catalogue_id_seq'),?,?,?,?,now(),now()) RETURNING id",g.Title,nullIfEmpty(g.Description),date,nullIfEmpty(g.ArtworkURL)).Scan(ctx,&gameID);err!=nil{return err}
+  if _,err:=tx.NewRaw("INSERT INTO game_catalogue_sources (game_id,provider,external_id,source_url) VALUES (?,?,?,?)",gameID,g.Provider,g.ExternalID,nullIfEmpty(g.SourceURL)).Exec(ctx);err!=nil{return err}
+  for _,r:=range g.Releases{
+   var rd any;if r.ReleaseDate!=nil&&len(*r.ReleaseDate)>=10{rd=(*r.ReleaseDate)[:10]}
+   if _,err:=tx.NewRaw("INSERT INTO game_releases (game_id,provider,external_release_id,platform,region,country,release_date,product_code,barcode,artwork_url,label) VALUES (?,?,?,?,?,?,?, ?,?,?,?) ON CONFLICT (game_id,provider,external_release_id) DO NOTHING",gameID,g.Provider,r.ID,nullIfEmpty(r.Platform),nullIfEmpty(r.Region),nullIfEmpty(r.Country),rd,nullIfEmpty(r.ProductCode),nullIfEmpty(r.Barcode),nullIfEmpty(r.ArtworkURL),nullIfEmpty(r.Label)).Exec(ctx);err!=nil{return err}
+  }
+  return nil
+ })
+ if err!=nil{return c.JSON(http.StatusInternalServerError,map[string]string{"error":"catalogue import failed"})}
+ return c.JSON(http.StatusOK,map[string]any{"game_id":gameID,"provider":g.Provider,"external_id":g.ExternalID})
+}
+func nullIfEmpty(s string)any{if strings.TrimSpace(s)==""{return nil};return s}

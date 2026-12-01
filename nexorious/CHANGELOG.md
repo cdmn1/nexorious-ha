@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.102.0-ha14
+
+- Add a catalogue import endpoint that stores provider identity and candidate release records without changing legacy IGDB IDs.
+
+
 ## 0.102.0-ha13
 
 - Correct the provider router patch hunk and enforce a one-request-per-second minimum interval per catalogue provider.
