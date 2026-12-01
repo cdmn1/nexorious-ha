@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.102.0-ha19
+
+- Fix TheGamesDB v1.1 search response decoding: the API returns games as an array with numeric `id` fields, not an object keyed by game ID.
+- Detect provider-level API errors and include TheGamesDB front-cover artwork when supplied.
+
+
 ## 0.102.0-ha18
 
 - Add public PriceCharting catalogue search for non-price metadata without requiring an account or API key.
