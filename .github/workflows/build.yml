@@ -2,17 +2,19 @@ name: Build and publish Nexorious HA
 
 on:
   push:
+    branches:
+      - main
     tags:
       - "*-ha*"
   workflow_dispatch:
     inputs:
       version:
         description: Add-on image version (must match config.yaml)
-        required: true
+        required: false
         type: string
 
 env:
-  ARCHITECTURES: '["amd64", "aarch64"]'
+  ARCHITECTURES: '["amd64"]'
   IMAGE_NAME: nexorious-ha
   UPSTREAM_VERSION: "0.102.0"
 
@@ -33,10 +35,17 @@ jobs:
         shell: bash
         run: |
           if [[ -n "${{ inputs.version }}" ]]; then
-            echo "version=${{ inputs.version }}" >> "$GITHUB_OUTPUT"
+            VERSION="${{ inputs.version }}"
+          elif [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            VERSION="${GITHUB_REF_NAME}"
           else
-            echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+            VERSION="$(sed -n 's/^version: *//p' nexorious/config.yaml | head -n1 | tr -d '"')"
           fi
+          if [[ -z "$VERSION" ]]; then
+            echo "Could not determine image version" >&2
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
       - name: Prepare matrix
         id: matrix
         uses: home-assistant/builder/actions/prepare-multi-arch-matrix@2026.06.0
