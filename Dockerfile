@@ -7,7 +7,7 @@ ARG NEXORIOUS_UPSTREAM_VERSION=0.102.0
 
 USER root
 
-RUN apk add --no-cache bash postgresql18 postgresql18-contrib su-exec openssl \
+RUN apk add --no-cache bash jq postgresql18 postgresql18-contrib su-exec openssl \
     && mkdir -p /data/postgres /data/runtime /app/storage/backups \
     && chown -R postgres:postgres /data/postgres \
     && chown -R nexorious:nexorious /data/runtime /app/storage
