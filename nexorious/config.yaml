@@ -6,7 +6,6 @@ url: https://github.com/cdmn1/nexorious-ha
 image: ghcr.io/cdmn1/nexorious-ha
 arch:
   - amd64
-  - aarch64
 startup: services
 boot: auto
 init: false
