@@ -10,6 +10,12 @@ CREATE TABLE IF NOT EXISTS game_catalogue_sources (
  UNIQUE(provider, external_id),
  UNIQUE(game_id, provider)
 );
+INSERT INTO game_catalogue_sources (game_id, provider, external_id, source_url)
+SELECT id, 'igdb', id::text,
+       CASE WHEN NULLIF(igdb_slug, '') IS NOT NULL THEN 'https://www.igdb.com/games/' || igdb_slug ELSE NULL END
+FROM games
+ON CONFLICT DO NOTHING;
+
 CREATE TABLE IF NOT EXISTS game_releases (
  id bigserial PRIMARY KEY,
  game_id integer NOT NULL REFERENCES games(id) ON DELETE CASCADE,
