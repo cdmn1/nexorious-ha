@@ -1,19 +1,22 @@
 # Changelog
 
+## 0.102.0-ha06
+
+- Replace Ingress with direct HTTP access because the upstream Nexorious frontend uses root-relative routes and assets that do not support Home Assistant's changing Ingress path.
+- Publish container port 8000 on host port 8000 and add the Home Assistant Open Web UI link.
+- Disable Secure cookies for the local HTTP endpoint so browser sessions work over the default Home Assistant LAN URL.
+
 ## 0.102.0-ha05
 
 - Create and set ownership of `/run/postgresql` before starting PostgreSQL, fixing missing socket lock directory on startup.
-
 
 ## 0.102.0-ha04
 
 - Show a prominent NEXORIOUS-HA ASCII startup banner with the HA build and upstream version.
 
-
 ## 0.102.0-ha03
 
 - Print the PostgreSQL startup log in Home Assistant logs if the database fails to start.
-
 
 ## 0.102.0-ha02
 
