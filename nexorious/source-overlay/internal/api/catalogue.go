@@ -32,7 +32,7 @@ type catalogueRelease struct {
 }
 type catalogueCandidate struct {
  Provider string `json:"provider"`; ExternalID string `json:"external_id"`; Title string `json:"title"`
- Description string `json:"description,omitempty"`; ReleaseDate *string `json:"release_date,omitempty"`
+ Description string `json:"description,omitempty"`; Genre string `json:"genre,omitempty"`; Developer string `json:"developer,omitempty"`; Publisher string `json:"publisher,omitempty"`; ReleaseDate *string `json:"release_date,omitempty"`
  ArtworkURL string `json:"artwork_url,omitempty"`; SourceURL string `json:"source_url,omitempty"`
  Platforms []string `json:"platforms,omitempty"`; Releases []catalogueRelease `json:"releases,omitempty"`
 }
@@ -160,6 +160,63 @@ func priceChartingPlatform(slug string) (string, string) {
  return platform, region
 }
 
+func priceChartingRowValue(doc *html.Node, wanted ...string) string {
+ wantedSet := map[string]bool{}
+ for _, key := range wanted { wantedSet[strings.ToLower(strings.TrimSpace(key))] = true }
+ var value string
+ var walk func(*html.Node)
+ walk = func(n *html.Node) {
+  if value != "" { return }
+  if n.Type == html.ElementNode && n.Data == "tr" {
+   cells := []string{}
+   for child := n.FirstChild; child != nil; child = child.NextSibling {
+    if child.Type == html.ElementNode && (child.Data == "th" || child.Data == "td") { cells = append(cells, htmlText(child)) }
+   }
+   if len(cells) >= 2 {
+    key := strings.TrimSpace(strings.TrimSuffix(cells[0], ":"))
+    if wantedSet[strings.ToLower(key)] { value = strings.TrimSpace(cells[1]); return }
+   }
+  }
+  for child := n.FirstChild; child != nil && value == ""; child = child.NextSibling { walk(child) }
+ }
+ walk(doc)
+ return value
+}
+func priceChartingDate(value string) *string {
+ value = strings.TrimSpace(value)
+ for _, layout := range []string{"January 2, 2006", "Jan 2, 2006", "2006-01-02", "January 2006", "2006"} {
+  if parsed, err := time.Parse(layout, value); err == nil {
+   result := parsed.Format("2006-01-02")
+   return &result
+  }
+ }
+ return nil
+}
+func (h *CatalogueHandler) enrichPriceChartingCandidate(ctx context.Context, candidate *catalogueCandidate) {
+ doc, err := h.getHTML(ctx, "pricecharting", candidate.SourceURL)
+ if err != nil { return }
+ var walk func(*html.Node)
+ walk = func(n *html.Node) {
+  if n.Type == html.ElementNode && n.Data == "meta" && strings.EqualFold(htmlAttr(n, "property"), "og:image") {
+   candidate.ArtworkURL = htmlAttr(n, "content")
+  }
+  for child := n.FirstChild; child != nil; child = child.NextSibling { walk(child) }
+ }
+ walk(doc)
+ candidate.Genre = priceChartingRowValue(doc, "Genre")
+ candidate.Publisher = priceChartingRowValue(doc, "Publisher")
+ candidate.Developer = priceChartingRowValue(doc, "Developer")
+ candidate.Description = priceChartingRowValue(doc, "Description")
+ date := priceChartingDate(priceChartingRowValue(doc, "Release Date"))
+ candidate.ReleaseDate = date
+ if len(candidate.Releases) > 0 {
+  candidate.Releases[0].ReleaseDate = date
+  candidate.Releases[0].ArtworkURL = candidate.ArtworkURL
+  candidate.Releases[0].ProductCode = priceChartingRowValue(doc, "Model Number")
+  candidate.Releases[0].Barcode = priceChartingRowValue(doc, "UPC", "EAN / GTIN", "EAN")
+ }
+}
+
 func (h *CatalogueHandler) searchPriceCharting(ctx context.Context, q string, limit int) ([]catalogueCandidate, error) {
  target := "https://www.pricecharting.com/search-products?" + url.Values{"q": {q}, "type": {"videogames"}}.Encode()
  doc, err := h.getHTML(ctx, "pricecharting", target)
@@ -190,6 +247,10 @@ func (h *CatalogueHandler) searchPriceCharting(ctx context.Context, q string, li
   for child := n.FirstChild; child != nil && len(out) < limit; child = child.NextSibling { walk(child) }
  }
  walk(doc)
+ for i := range out {
+  if i >= 6 { break }
+  h.enrichPriceChartingCandidate(ctx, &out[i])
+ }
  return out, nil
 }
 
@@ -213,7 +274,7 @@ func (h *CatalogueHandler) HandleImport(c *echo.Context) error {
   if !errors.Is(err,sql.ErrNoRows) { return err }
   var date any
   if g.ReleaseDate!=nil && len(*g.ReleaseDate)>=10 {date=(*g.ReleaseDate)[:10]}
-  if err:=tx.NewRaw("INSERT INTO games (id,title,description,release_date,cover_art_url,last_updated,created_at) VALUES (nextval('games_catalogue_id_seq')::integer,?,?,?,?,now(),now()) RETURNING id",g.Title,nullIfEmpty(g.Description),date,nullIfEmpty(g.ArtworkURL)).Scan(ctx,&gameID);err!=nil{return err}
+  if err:=tx.NewRaw("INSERT INTO games (id,title,description,genre,developer,publisher,release_date,cover_art_url,last_updated,created_at) VALUES (nextval('games_catalogue_id_seq')::integer,?,?,?,?,?,?,?,now(),now()) RETURNING id",g.Title,nullIfEmpty(g.Description),nullIfEmpty(g.Genre),nullIfEmpty(g.Developer),nullIfEmpty(g.Publisher),date,nullIfEmpty(g.ArtworkURL)).Scan(ctx,&gameID);err!=nil{return err}
   if _,err:=tx.NewRaw("INSERT INTO game_catalogue_sources (game_id,provider,external_id,source_url) VALUES (?,?,?,?)",gameID,g.Provider,g.ExternalID,nullIfEmpty(g.SourceURL)).Exec(ctx);err!=nil{return err}
   for _,r:=range g.Releases{
    var rd any;if r.ReleaseDate!=nil&&len(*r.ReleaseDate)>=10{rd=(*r.ReleaseDate)[:10]}
