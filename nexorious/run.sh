@@ -6,7 +6,7 @@ PGDATA="$DATA_DIR/postgres"
 RUNTIME_DIR="$DATA_DIR/runtime"
 PASSWORD_FILE="$RUNTIME_DIR/postgres-password"
 KEY_FILE="$RUNTIME_DIR/db-encryption-key"
-PGLOG="$RUNTIME_DIR/postgres.log"
+PGLOG="$PGDATA/postgres.log"
 PGPORT=5432
 APP_PID=""
 
