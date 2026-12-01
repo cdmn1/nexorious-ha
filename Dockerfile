@@ -1,0 +1,28 @@
+ARG BUILD_FROM
+FROM ${BUILD_FROM}
+
+ARG BUILD_ARCH
+ARG NEXORIOUS_UPSTREAM_VERSION=0.102.0
+
+USER root
+
+RUN apk add --no-cache postgresql18 postgresql18-contrib su-exec openssl     && mkdir -p /data/postgres /data/runtime /app/storage/backups     && chown -R postgres:postgres /data/postgres     && chown -R nexorious:nexorious /data/runtime /app/storage
+
+COPY run.sh /run.sh
+RUN chmod 0755 /run.sh
+
+ENV PORT=8000 \
+    STORAGE_PATH=/app/storage \
+    BACKUP_PATH=/app/storage/backups \
+    LEGENDARY_WORK_DIR=/data/runtime/legendary \
+    LOG_LEVEL=info
+
+LABEL io.hass.version="0.102.0-ha01" \
+      io.hass.type=" addon" \
+      org.opencontainers.image.title="Nexorious Home Assistant" \
+      org.opencontainers.image.version="0.102.0-ha01" \
+      org.opencontainers.image.description="Nexorious with bundled PostgreSQL"
+
+EXPOSE 8000
+
+ENTRYPOINT ["/run.sh"]
