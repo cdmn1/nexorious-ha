@@ -17,6 +17,7 @@ import (
  "time"
 
  "github.com/labstack/echo/v5"
+ "github.com/drzero42/nexorious/internal/auth"
  "github.com/uptrace/bun"
 )
 
@@ -223,4 +224,41 @@ func (h *CatalogueHandler) HandleImport(c *echo.Context) error {
  if err!=nil{return c.JSON(http.StatusInternalServerError,map[string]string{"error":"catalogue import failed"})}
  return c.JSON(http.StatusOK,map[string]any{"game_id":gameID,"provider":g.Provider,"external_id":g.ExternalID})
 }
+
+type catalogueAttachReleaseRequest struct {
+ UserGameID string `json:"user_game_id"`
+ GameID int32 `json:"game_id"`
+ Provider string `json:"provider"`
+ ExternalReleaseID string `json:"external_release_id"`
+}
+
+func (h *CatalogueHandler) HandleAttachRelease(c *echo.Context) error {
+ userID := auth.UserIDFromContext(c)
+ if userID == "" { return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized") }
+ var req catalogueAttachReleaseRequest
+ if err := c.Bind(&req); err != nil { return echo.NewHTTPError(http.StatusBadRequest, "invalid request body") }
+ req.UserGameID = strings.TrimSpace(req.UserGameID)
+ req.Provider = strings.ToLower(strings.TrimSpace(req.Provider))
+ req.ExternalReleaseID = strings.TrimSpace(req.ExternalReleaseID)
+ if req.UserGameID == "" || req.GameID <= 0 || req.Provider == "" || req.ExternalReleaseID == "" {
+  return echo.NewHTTPError(http.StatusBadRequest, "user game and release are required")
+ }
+ ctx := c.Request().Context()
+ var ownedGameID int32
+ if err := h.db.NewRaw("SELECT game_id FROM user_games WHERE id = ? AND user_id = ?", req.UserGameID, userID).Scan(ctx, &ownedGameID); err != nil {
+  if errors.Is(err, sql.ErrNoRows) { return echo.NewHTTPError(http.StatusNotFound, "collection entry not found") }
+  return c.JSON(http.StatusInternalServerError, map[string]string{"error":"could not verify collection entry"})
+ }
+ if ownedGameID != req.GameID { return echo.NewHTTPError(http.StatusBadRequest, "release does not belong to this game") }
+ var releaseID int64
+ if err := h.db.NewRaw("SELECT id FROM game_releases WHERE game_id = ? AND provider = ? AND external_release_id = ?", req.GameID, req.Provider, req.ExternalReleaseID).Scan(ctx, &releaseID); err != nil {
+  if errors.Is(err, sql.ErrNoRows) { return echo.NewHTTPError(http.StatusNotFound, "catalogue release not found") }
+  return c.JSON(http.StatusInternalServerError, map[string]string{"error":"could not find catalogue release"})
+ }
+ if _, err := h.db.NewRaw("INSERT INTO user_game_releases (user_game_id, game_release_id) VALUES (?, ?) ON CONFLICT DO NOTHING", req.UserGameID, releaseID).Exec(ctx); err != nil {
+  return c.JSON(http.StatusInternalServerError, map[string]string{"error":"could not attach catalogue release"})
+ }
+ return c.JSON(http.StatusOK, map[string]any{"user_game_id":req.UserGameID,"release_id":releaseID})
+}
+
 func nullIfEmpty(s string)any{if strings.TrimSpace(s)==""{return nil};return s}
