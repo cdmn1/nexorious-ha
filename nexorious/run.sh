@@ -54,8 +54,8 @@ else
   log "WARNING: /data/options.json is missing; using default backup path."
 fi
 # Strip surrounding whitespace/newlines but preserve spaces inside directory names.
-BACKUP_PATH="${BACKUP_PATH#"\${BACKUP_PATH%%[![:space:]]*}"}"
-BACKUP_PATH="${BACKUP_PATH%"\${BACKUP_PATH##*[![:space:]]}"}"
+BACKUP_PATH="${BACKUP_PATH#"${BACKUP_PATH%%[![:space:]]*}"}"
+BACKUP_PATH="${BACKUP_PATH%"${BACKUP_PATH##*[![:space:]]}"}"
 log "Configured backup_path resolves to: [${BACKUP_PATH}]"
 case "$BACKUP_PATH" in
   /share/*) ;;
