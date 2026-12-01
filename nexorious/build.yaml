@@ -2,3 +2,4 @@ build_from:
   amd64: ghcr.io/drzero42/nexorious:0.102.0
 args:
   NEXORIOUS_UPSTREAM_VERSION: 0.102.0
+  NEXORIOUS_UPSTREAM_COMMIT: 3624ebc74ced2d8ee7507c14fea7db2082fd5144
