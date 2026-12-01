@@ -9,7 +9,6 @@ KEY_FILE="$RUNTIME_DIR/db-encryption-key"
 PGLOG="$RUNTIME_DIR/postgres.log"
 PGPORT=5432
 APP_PID=""
-PG_PID=""
 
 log() {
   printf '%s [nexorious-ha] %s\n' "$(date '+%Y/%m/%d %H:%M:%S')" "$*"
@@ -21,10 +20,7 @@ stop_services() {
     kill -TERM "$APP_PID" 2>/dev/null || true
     wait "$APP_PID" 2>/dev/null || true
   fi
-  if [[ -n "$PG_PID" ]] && kill -0 "$PG_PID" 2>/dev/null; then
-    su-exec postgres pg_ctl -D "$PGDATA" -m fast -w stop >/dev/null 2>&1 || kill -TERM "$PG_PID" 2>/dev/null || true
-    wait "$PG_PID" 2>/dev/null || true
-  fi
+  su-exec postgres pg_ctl -D "$PGDATA" -m fast -w stop >/dev/null 2>&1 || true
 }
 trap stop_services EXIT TERM INT
 
@@ -59,7 +55,11 @@ fi
 
 log "Starting bundled PostgreSQL..."
 su-exec postgres pg_ctl -D "$PGDATA" -l "$PGLOG" -w start
-PG_PID="$(pgrep -f 'postgres.*-D' | head -n1 || true)"
+
+# Set/repair the local database administrator password via the trusted local
+# Unix socket. The application itself never connects as this superuser.
+su-exec postgres psql -d postgres -v ON_ERROR_STOP=1 \
+  -c "ALTER ROLE postgres WITH PASSWORD '$POSTGRES_PASSWORD';"
 
 log "Preparing Nexorious database role..."
 export POSTGRES_PASSWORD
@@ -80,7 +80,7 @@ export UPDATE_CHECK_ENABLED="${UPDATE_CHECK_ENABLED:-true}"
 export IGDB_CLIENT_ID="${IGDB_CLIENT_ID:-}"
 export IGDB_CLIENT_SECRET="${IGDB_CLIENT_SECRET:-}"
 
-log "Starting Nexorious ${NEXORIOUS_UPSTREAM_VERSION:-0.102.0} (HA build 0.102.0-ha01)..."
+log "Starting Nexorious ${NEXORIOUS_UPSTREAM_VERSION} (HA build 0.102.0-ha01)..."
 log "Database is local and persistent; application migrations are applied at startup."
 su-exec nexorious /app/nexorious serve --migrate &
 APP_PID=$!
