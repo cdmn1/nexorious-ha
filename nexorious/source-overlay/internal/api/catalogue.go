@@ -7,6 +7,7 @@ import (
  "encoding/json"
  "fmt"
  "io"
+ "golang.org/x/net/html"
  "net/http"
  "net/url"
  "os"
@@ -41,7 +42,7 @@ func (h *CatalogueHandler) HandleProviders(c *echo.Context) error {
   {ID:"igdb",Name:"IGDB",Configured:true},
   {ID:"thegamesdb",Name:"TheGamesDB",Configured:os.Getenv("THEGAMESDB_API_KEY")!=""},
   {ID:"mobygames",Name:"MobyGames",Configured:os.Getenv("MOBYGAMES_API_KEY")!=""},
-  {ID:"pricecharting",Name:"PriceCharting",Configured:os.Getenv("PRICECHARTING_API_KEY")!=""},
+  {ID:"pricecharting",Name:"PriceCharting",Configured:true},
  }
  return c.JSON(http.StatusOK,map[string]any{"providers":providers})
 }
@@ -105,14 +106,90 @@ func (h *CatalogueHandler) searchMobyGames(ctx context.Context,q string,limit in
   cover:=field(mval(g["sample_cover"]),"image");out=append(out,catalogueCandidate{Provider:"mobygames",ExternalID:id,Title:title,Description:field(g,"description"),ArtworkURL:cover,SourceURL:"https://www.mobygames.com/game/"+id+"/",Platforms:names,Releases:rels})}
  return out,nil
 }
-func (h *CatalogueHandler) searchPriceCharting(ctx context.Context,q string,limit int)([]catalogueCandidate,error){
- key:=strings.TrimSpace(os.Getenv("PRICECHARTING_API_KEY"));if key==""{return nil,fmt.Errorf("PriceCharting API key is not configured")}
- p:=url.Values{"t":{key},"q":{q}};data,err:=h.getJSON(ctx,"pricecharting","https://www.pricecharting.com/api/products",p);if err!=nil{return nil,err}
- products,_:=data["products"].([]any);out:=[]catalogueCandidate{}
- for _,raw:=range products{g:=mval(raw);id:=field(g,"id");title:=field(g,"product-name");console:=field(g,"console-name");if id==""||title==""{continue}
-  release:=catalogueRelease{ID:id,Platform:console,Label:strings.TrimSpace(console+" — "+title)}
-  out=append(out,catalogueCandidate{Provider:"pricecharting",ExternalID:id,Title:title,SourceURL:"https://www.pricecharting.com/",Platforms:platforms(console),Releases:[]catalogueRelease{release}});if len(out)>=limit{break}}
- return out,nil
+func waitCatalogueProvider(ctx context.Context, provider string) error {
+ catalogueLimiter.Lock()
+ now := time.Now()
+ wait := time.Until(catalogueLimiter.last[provider].Add(time.Second))
+ if wait < 0 { wait = 0 }
+ catalogueLimiter.last[provider] = now.Add(wait)
+ catalogueLimiter.Unlock()
+ if wait == 0 { return nil }
+ timer := time.NewTimer(wait)
+ defer timer.Stop()
+ select { case <-ctx.Done(): return ctx.Err(); case <-timer.C: return nil }
+}
+
+func (h *CatalogueHandler) getHTML(ctx context.Context, provider, target string) (*html.Node, error) {
+ if err := waitCatalogueProvider(ctx, provider); err != nil { return nil, err }
+ req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+ if err != nil { return nil, err }
+ req.Header.Set("Accept", "text/html,application/xhtml+xml")
+ req.Header.Set("Accept-Language", "en-US,en;q=0.8")
+ req.Header.Set("User-Agent", "Nexorious-HA catalogue lookup (https://github.com/cdmn1/nexorious-ha)")
+ resp, err := h.client.Do(req)
+ if err != nil { return nil, err }
+ defer resp.Body.Close()
+ if resp.StatusCode < 200 || resp.StatusCode >= 300 { return nil, fmt.Errorf("PriceCharting returned HTTP %d", resp.StatusCode) }
+ body, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+ if err != nil { return nil, err }
+ return html.Parse(strings.NewReader(string(body)))
+}
+
+func htmlAttr(n *html.Node, key string) string {
+ for _, a := range n.Attr { if strings.EqualFold(a.Key, key) { return a.Val } }
+ return ""
+}
+func htmlText(n *html.Node) string {
+ var b strings.Builder
+ var walk func(*html.Node)
+ walk = func(cur *html.Node) {
+  if cur.Type == html.TextNode { b.WriteString(cur.Data); b.WriteByte(' ') }
+  for child := cur.FirstChild; child != nil; child = child.NextSibling { walk(child) }
+ }
+ walk(n)
+ return strings.Join(strings.Fields(b.String()), " ")
+}
+func priceChartingPlatform(slug string) (string, string) {
+ platform := strings.ReplaceAll(slug, "-", " ")
+ platform = strings.ToUpper(platform[:1]) + platform[1:]
+ lower := strings.ToLower(slug)
+ region := ""
+ if strings.HasPrefix(lower, "pal-") { region = "PAL" } else if strings.HasPrefix(lower, "jp-") || strings.HasPrefix(lower, "japan-") || strings.HasPrefix(lower, "japanese-") { region = "Japan" }
+ if region != "" { platform = strings.TrimSpace(strings.TrimPrefix(platform, region+" ")) }
+ return platform, region
+}
+
+func (h *CatalogueHandler) searchPriceCharting(ctx context.Context, q string, limit int) ([]catalogueCandidate, error) {
+ target := "https://www.pricecharting.com/search-products?" + url.Values{"q": {q}, "type": {"videogames"}}.Encode()
+ doc, err := h.getHTML(ctx, "pricecharting", target)
+ if err != nil { return nil, err }
+ out := make([]catalogueCandidate, 0, limit)
+ seen := map[string]bool{}
+ var walk func(*html.Node)
+ walk = func(n *html.Node) {
+  if len(out) >= limit { return }
+  if n.Type == html.ElementNode && n.Data == "a" {
+   href := htmlAttr(n, "href")
+   parsed, parseErr := url.Parse(href)
+   if parseErr == nil && strings.HasPrefix(parsed.Path, "/game/") {
+    parts := strings.Split(strings.Trim(parsed.Path, "/"), "/")
+    if len(parts) == 3 && !seen[parsed.Path] {
+     title := htmlText(n)
+     if title == "" { title = htmlAttr(n, "title") }
+     if title != "" && !strings.Contains(strings.ToLower(title), "wishlist") {
+      seen[parsed.Path] = true
+      platform, region := priceChartingPlatform(parts[1])
+      fullURL := "https://www.pricecharting.com" + parsed.Path
+      release := catalogueRelease{ID: parsed.Path, Platform: platform, Region: region, Label: strings.TrimSpace(strings.Join([]string{region, platform, title}, " "))}
+      out = append(out, catalogueCandidate{Provider: "pricecharting", ExternalID: parsed.Path, Title: title, SourceURL: fullURL, Platforms: platforms(platform), Releases: []catalogueRelease{release}})
+     }
+    }
+   }
+  }
+  for child := n.FirstChild; child != nil && len(out) < limit; child = child.NextSibling { walk(child) }
+ }
+ walk(doc)
+ return out, nil
 }
 
 
@@ -123,8 +200,10 @@ func (h *CatalogueHandler) HandleImport(c *echo.Context) error {
  g:=req.Candidate
  g.Provider=strings.ToLower(strings.TrimSpace(g.Provider));g.ExternalID=strings.TrimSpace(g.ExternalID);g.Title=strings.TrimSpace(g.Title)
  if g.Title==""||g.ExternalID==""||(g.Provider!="thegamesdb"&&g.Provider!="mobygames"&&g.Provider!="pricecharting"){return c.JSON(http.StatusBadRequest,map[string]string{"error":"invalid catalogue candidate"})}
- keyEnv:=map[string]string{"thegamesdb":"THEGAMESDB_API_KEY","mobygames":"MOBYGAMES_API_KEY","pricecharting":"PRICECHARTING_API_KEY"}[g.Provider]
- if strings.TrimSpace(os.Getenv(keyEnv))==""{return c.JSON(http.StatusServiceUnavailable,map[string]string{"error":g.Provider+" API key is not configured"})}
+ if g.Provider != "pricecharting" {
+  keyEnv:=map[string]string{"thegamesdb":"THEGAMESDB_API_KEY","mobygames":"MOBYGAMES_API_KEY"}[g.Provider]
+  if strings.TrimSpace(os.Getenv(keyEnv))=="" { return c.JSON(http.StatusServiceUnavailable,map[string]string{"error":g.Provider+" API key is not configured"}) }
+ }
  ctx:=c.Request().Context()
  var gameID int32
  err:=h.db.RunInTx(ctx,nil,func(ctx context.Context,tx bun.Tx)error{
