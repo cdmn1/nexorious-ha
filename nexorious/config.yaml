@@ -1,5 +1,5 @@
 name: Nexorious
-version: 0.102.0-ha07
+version: 0.102.0-ha08
 slug: nexorious
 description: Self-hosted video game collection manager with bundled PostgreSQL
 url: https://github.com/cdmn1/nexorious-ha
@@ -10,10 +10,6 @@ startup: services
 boot: auto
 init: false
 webui: http://[HOST]:[PORT:8000]
-ingress: true
-ingress_port: 8001
-panel_title: Nexorious Backups
-panel_icon: mdi:archive
 ports:
   8000/tcp: 8000
 ports_description:
@@ -21,13 +17,17 @@ ports_description:
 map:
   - type: data
     read_only: false
+  - type: share
+    read_only: false
 options:
+  backup_path: "/share/nexorious-backups"
   igdb_client_id: ""
   igdb_client_secret: ""
   log_level: info
   mcp_enabled: true
   update_check_enabled: true
 schema:
+  backup_path: str
   igdb_client_id: str?
   igdb_client_secret: password?
   log_level: list(debug|info|warn|error)

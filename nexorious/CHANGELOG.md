@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.102.0-ha08
+
+- Restore the standard Nexorious web interface; remove the separate backup directory-listing server and its Ingress panel.
+- Add a configurable `backup_path` option, defaulting to `/share/nexorious-backups`, and mount Home Assistant's `/share` directory read-write.
+- Pass the selected path to Nexorious through its native `BACKUP_PATH` setting so the built-in admin backup page continues to manage backups.
+- Copy existing archives from the previous internal backup directory into the new location without deleting the originals.
+- Restrict the configured backup path to directories under `/share`.
+
 ## 0.102.0-ha07
 
 - Add a read-only backup browser in the Home Assistant sidebar, protected by Home Assistant Ingress authentication.
