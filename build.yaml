@@ -1,5 +1,0 @@
-build_from:
-  amd64: ghcr.io/drzero42/nexorious:0.102.0
-  aarch64: ghcr.io/drzero42/nexorious:0.102.0
-args:
-  NEXORIOUS_UPSTREAM_VERSION: 0.102.0
