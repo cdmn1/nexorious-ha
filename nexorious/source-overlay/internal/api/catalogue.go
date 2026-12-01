@@ -345,6 +345,45 @@ func (h *CatalogueHandler) HandleImport(c *echo.Context) error {
  return c.JSON(http.StatusOK,map[string]any{"game_id":gameID,"provider":g.Provider,"external_id":g.ExternalID})
 }
 
+type catalogueCollectionReleaseResponse struct {
+ Provider string `json:"provider" bun:"provider"`
+ Platform *string `json:"platform,omitempty" bun:"platform"`
+ Region *string `json:"region,omitempty" bun:"region"`
+ Country *string `json:"country,omitempty" bun:"country"`
+ ReleaseDate *string `json:"release_date,omitempty" bun:"release_date"`
+ ProductCode *string `json:"product_code,omitempty" bun:"product_code"`
+ Barcode *string `json:"barcode,omitempty" bun:"barcode"`
+ ArtworkURL *string `json:"artwork_url,omitempty" bun:"artwork_url"`
+ Label *string `json:"label,omitempty" bun:"label"`
+ SourceURL *string `json:"source_url,omitempty" bun:"source_url"`
+}
+
+func (h *CatalogueHandler) HandleListCollectionReleases(c *echo.Context) error {
+ userID := auth.UserIDFromContext(c)
+ if userID == "" { return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized") }
+ userGameID := strings.TrimSpace(c.QueryParam("user_game_id"))
+ if userGameID == "" { return echo.NewHTTPError(http.StatusBadRequest, "user_game_id is required") }
+ ctx := c.Request().Context()
+ var exists bool
+ if err := h.db.NewRaw("SELECT EXISTS(SELECT 1 FROM user_games WHERE id = ? AND user_id = ?)", userGameID, userID).Scan(ctx, &exists); err != nil {
+  return c.JSON(http.StatusInternalServerError, map[string]string{"error":"could not verify collection entry"})
+ }
+ if !exists { return echo.NewHTTPError(http.StatusNotFound, "collection entry not found") }
+ releases := []catalogueCollectionReleaseResponse{}
+ err := h.db.NewRaw(`SELECT gr.provider, gr.platform, gr.region, gr.country,
+  to_char(gr.release_date, 'YYYY-MM-DD') AS release_date,
+  gr.product_code, gr.barcode, gr.artwork_url, gr.label, gcs.source_url
+ FROM user_game_releases AS ugr
+ JOIN user_games AS ug ON ug.id = ugr.user_game_id
+ JOIN game_releases AS gr ON gr.id = ugr.game_release_id
+ LEFT JOIN game_catalogue_sources AS gcs
+  ON gcs.game_id = gr.game_id AND gcs.provider = gr.provider
+ WHERE ug.id = ? AND ug.user_id = ?
+ ORDER BY gr.region NULLS LAST, gr.country NULLS LAST, gr.platform NULLS LAST`, userGameID, userID).Scan(ctx, &releases)
+ if err != nil { return c.JSON(http.StatusInternalServerError, map[string]string{"error":"could not load collection editions"}) }
+ return c.JSON(http.StatusOK, map[string]any{"releases": releases})
+}
+
 type catalogueAttachReleaseRequest struct {
  UserGameID string `json:"user_game_id"`
  GameID int32 `json:"game_id"`
