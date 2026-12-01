@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.102.0-ha11
+
+- Add optional Home Assistant configuration fields for TheGamesDB, MobyGames, and PriceCharting API credentials.
+- Pass catalogue provider credentials securely to the application environment; no database or backup paths are changed.
+
+
 ## 0.102.0-ha10
 
 - Start the multi-catalogue development branch.

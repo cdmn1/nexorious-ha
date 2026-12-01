@@ -46,10 +46,13 @@ if [[ -f /data/options.json ]]; then
   fi
   IGDB_CLIENT_ID="$(jq -r '.igdb_client_id // ""' /data/options.json)"
   IGDB_CLIENT_SECRET="$(jq -r '.igdb_client_secret // ""' /data/options.json)"
+  THEGAMESDB_API_KEY="$(jq -r '.thegamesdb_api_key // ""' /data/options.json)"
+  MOBYGAMES_API_KEY="$(jq -r '.mobygames_api_key // ""' /data/options.json)"
+  PRICECHARTING_API_KEY="$(jq -r '.pricecharting_api_key // ""' /data/options.json)"
   LOG_LEVEL="$(jq -r '.log_level // "info"' /data/options.json)"
   MCP_ENABLED="$(jq -r '.mcp_enabled // true' /data/options.json)"
   UPDATE_CHECK_ENABLED="$(jq -r '.update_check_enabled // true' /data/options.json)"
-  export IGDB_CLIENT_ID IGDB_CLIENT_SECRET LOG_LEVEL MCP_ENABLED UPDATE_CHECK_ENABLED
+  export IGDB_CLIENT_ID IGDB_CLIENT_SECRET THEGAMESDB_API_KEY MOBYGAMES_API_KEY PRICECHARTING_API_KEY LOG_LEVEL MCP_ENABLED UPDATE_CHECK_ENABLED
 else
   log "WARNING: /data/options.json is missing; using default backup path."
 fi
@@ -150,6 +153,9 @@ export MCP_ENABLED="${MCP_ENABLED:-true}"
 export UPDATE_CHECK_ENABLED="${UPDATE_CHECK_ENABLED:-true}"
 export IGDB_CLIENT_ID="${IGDB_CLIENT_ID:-}"
 export IGDB_CLIENT_SECRET="${IGDB_CLIENT_SECRET:-}"
+export THEGAMESDB_API_KEY="${THEGAMESDB_API_KEY:-}"
+export MOBYGAMES_API_KEY="${MOBYGAMES_API_KEY:-}"
+export PRICECHARTING_API_KEY="${PRICECHARTING_API_KEY:-}"
 
 log "Nexorious backups will be stored in: $BACKUP_PATH"
 log "Starting Nexorious ${NEXORIOUS_UPSTREAM_VERSION} (HA build ${HA_ADDON_VERSION})..."
