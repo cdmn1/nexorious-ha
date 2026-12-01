@@ -23,10 +23,11 @@ ENV PORT=8000 \
     HA_ADDON_VERSION=${BUILD_VERSION} \
     NEXORIOUS_UPSTREAM_VERSION=${NEXORIOUS_UPSTREAM_VERSION}
 
-LABEL io.hass.version="0.102.0-ha01" \
-      io.hass.type="addon" \
+LABEL io.hass.version="${BUILD_VERSION}" \
+      io.hass.type="app" \
+      io.hass.arch="${BUILD_ARCH}" \
       org.opencontainers.image.title="Nexorious Home Assistant" \
-      org.opencontainers.image.version="0.102.0-ha01" \
+      org.opencontainers.image.version="${BUILD_VERSION}" \
       org.opencontainers.image.description="Nexorious with bundled PostgreSQL"
 
 EXPOSE 8000
