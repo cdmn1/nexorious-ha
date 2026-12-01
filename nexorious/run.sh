@@ -33,6 +33,9 @@ log "NEXORIOUS-HA version ${HA_ADDON_VERSION:-unknown} (upstream ${NEXORIOUS_UPS
 log "Starting Home Assistant add-on..."
 
 mkdir -p "$PGDATA" "$RUNTIME_DIR" /data/storage/backups "$LEGENDARY_WORK_DIR"
+mkdir -p /run/postgresql
+chown postgres:postgres /run/postgresql
+chmod 2775 /run/postgresql
 if [[ -f /data/options.json ]]; then
   IGDB_CLIENT_ID="$(jq -r '.igdb_client_id // ""' /data/options.json)"
   IGDB_CLIENT_SECRET="$(jq -r '.igdb_client_secret // ""' /data/options.json)"
