@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+DATA_DIR=/data
+PGDATA="$DATA_DIR/postgres"
+RUNTIME_DIR="$DATA_DIR/runtime"
+PASSWORD_FILE="$RUNTIME_DIR/postgres-password"
+KEY_FILE="$RUNTIME_DIR/db-encryption-key"
+PGLOG="$RUNTIME_DIR/postgres.log"
+PGPORT=5432
+APP_PID=""
+PG_PID=""
+
+log() {
+  printf '%s [nexorious-ha] %s\n' "$(date '+%Y/%m/%d %H:%M:%S')" "$*"
+}
+
+stop_services() {
+  log "Stopping services..."
+  if [[ -n "$APP_PID" ]] && kill -0 "$APP_PID" 2>/dev/null; then
+    kill -TERM "$APP_PID" 2>/dev/null || true
+    wait "$APP_PID" 2>/dev/null || true
+  fi
+  if [[ -n "$PG_PID" ]] && kill -0 "$PG_PID" 2>/dev/null; then
+    su-exec postgres pg_ctl -D "$PGDATA" -m fast -w stop >/dev/null 2>&1 || kill -TERM "$PG_PID" 2>/dev/null || true
+    wait "$PG_PID" 2>/dev/null || true
+  fi
+}
+trap stop_services EXIT TERM INT
+
+mkdir -p "$PGDATA" "$RUNTIME_DIR" /app/storage/backups "$LEGENDARY_WORK_DIR"
+chown -R postgres:postgres "$PGDATA"
+chown -R nexorious:nexorious "$RUNTIME_DIR" /app/storage "$LEGENDARY_WORK_DIR"
+
+if [[ ! -s "$PASSWORD_FILE" ]]; then
+  openssl rand -hex 32 > "$PASSWORD_FILE"
+  chmod 0600 "$PASSWORD_FILE"
+fi
+if [[ ! -s "$KEY_FILE" ]]; then
+  openssl rand -base64 32 > "$KEY_FILE"
+  chmod 0600 "$KEY_FILE"
+fi
+POSTGRES_PASSWORD="$(cat "$PASSWORD_FILE")"
+DB_ENCRYPTION_KEY="$(cat "$KEY_FILE")"
+export DB_ENCRYPTION_KEY
+
+if [[ ! -s "$PGDATA/PG_VERSION" ]]; then
+  log "Initializing bundled PostgreSQL 18 database..."
+  su-exec postgres initdb -D "$PGDATA" --encoding=UTF8 --locale=C
+  {
+    echo "listen_addresses = '127.0.0.1'"
+    echo "port = $PGPORT"
+    echo "password_encryption = 'scram-sha-256'"
+  } >> "$PGDATA/postgresql.conf"
+  cat >> "$PGDATA/pg_hba.conf" <<'EOF'
+host all all 127.0.0.1/32 scram-sha-256
+EOF
+fi
+
+log "Starting bundled PostgreSQL..."
+su-exec postgres pg_ctl -D "$PGDATA" -l "$PGLOG" -w start
+PG_PID="$(pgrep -f 'postgres.*-D' | head -n1 || true)"
+
+log "Preparing Nexorious database role..."
+export POSTGRES_PASSWORD
+export DB_ADMIN_USER=postgres
+export DB_ADMIN_PASSWORD="$POSTGRES_PASSWORD"
+export DATABASE_URL="postgres://nexorious_app:$POSTGRES_PASSWORD@127.0.0.1:$PGPORT/nexorious?sslmode=disable"
+if ! su-exec nexorious /app/nexorious ensure-db-role; then
+  log "ERROR: ensure-db-role failed; refusing to start the application."
+  exit 1
+fi
+
+export PORT=8000
+export STORAGE_PATH=/app/storage
+export BACKUP_PATH=/app/storage/backups
+export LOG_LEVEL="${LOG_LEVEL:-info}"
+export MCP_ENABLED="${MCP_ENABLED:-true}"
+export UPDATE_CHECK_ENABLED="${UPDATE_CHECK_ENABLED:-true}"
+export IGDB_CLIENT_ID="${IGDB_CLIENT_ID:-}"
+export IGDB_CLIENT_SECRET="${IGDB_CLIENT_SECRET:-}"
+
+log "Starting Nexorious ${NEXORIOUS_UPSTREAM_VERSION:-0.102.0} (HA build 0.102.0-ha01)..."
+log "Database is local and persistent; application migrations are applied at startup."
+su-exec nexorious /app/nexorious serve --migrate &
+APP_PID=$!
+wait "$APP_PID"
