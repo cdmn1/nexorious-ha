@@ -25,7 +25,6 @@ options:
   igdb_client_secret: ""
   thegamesdb_api_key: ""
   mobygames_api_key: ""
-  pricecharting_api_key: ""
   log_level: info
   mcp_enabled: true
   update_check_enabled: true
@@ -35,7 +34,6 @@ schema:
   igdb_client_secret: password?
   thegamesdb_api_key: password?
   mobygames_api_key: password?
-  pricecharting_api_key: password?
   log_level: list(debug|info|warn|error)
   mcp_enabled: bool
   update_check_enabled: bool
