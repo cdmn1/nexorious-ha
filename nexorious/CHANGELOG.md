@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.102.0-ha12
+
+- Add provider discovery and search endpoints for TheGamesDB, MobyGames, and PriceCharting.
+- Add source identity and regional release database tables while preserving existing IGDB IDs.
+
+
 ## 0.102.0-ha11
 
 - Add optional Home Assistant configuration fields for TheGamesDB, MobyGames, and PriceCharting API credentials.

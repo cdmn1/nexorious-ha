@@ -12,6 +12,12 @@ RUN git init . \
     && git fetch --depth 1 origin ${NEXORIOUS_UPSTREAM_COMMIT} \
     && git checkout --detach FETCH_HEAD
 
+COPY source-overlay/ /source-overlay/
+COPY patches/multi-catalogue-router.patch /tmp/multi-catalogue-router.patch
+RUN cp -a /source-overlay/. /src/ \
+    && git apply /tmp/multi-catalogue-router.patch \
+    && rm /tmp/multi-catalogue-router.patch
+
 FROM docker.io/library/node:26-alpine AS frontend-build
 WORKDIR /src
 COPY --from=upstream-source /src/ui/frontend/package.json /src/ui/frontend/package-lock.json ./ui/frontend/
