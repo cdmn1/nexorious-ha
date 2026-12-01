@@ -112,18 +112,86 @@ func (h *CatalogueHandler) loadTheGamesDBLookups(ctx context.Context, key string
  })
 }
 
-func (h *CatalogueHandler) searchTheGamesDB(ctx context.Context,q string,limit int)([]catalogueCandidate,error){
- key:=strings.TrimSpace(os.Getenv("THEGAMESDB_API_KEY"));if key==""{return nil,fmt.Errorf("TheGamesDB API key is not configured")}
- p:=url.Values{"apikey":{key},"name":{q},"fields":{"overview,publishers,genres,platform"},"include":{"platform,boxart"}}
- data,err:=h.getJSON(ctx,"thegamesdb","https://api.thegamesdb.net/v1.1/Games/ByGameName",p);if err!=nil{return nil,err}
- h.loadTheGamesDBLookups(ctx,key)
- games:=mval(mval(data["data"])["games"]); plat:=mval(mval(mval(data["include"])["platform"])["data"])
- out:=[]catalogueCandidate{}
- for id,raw:=range games{g:=mval(raw);title:=field(g,"game_title");if title==""{continue};pid:=field(g,"platform");platform:=field(mval(plat[pid]),"name");if platform==""{platform=pid}
- date:=field(g,"release_date");regionID:=field(g,"region_id");countryID:=field(g,"country_id");region:=tgdbLookups.regions[regionID];country:=tgdbLookups.countries[countryID];if region==""&&regionID!=""{region="Region "+regionID};if country==""&&countryID!=""{country="Country "+countryID};rel:=[]catalogueRelease{};if platform!=""||date!=""||region!=""||country!=""{rel=append(rel,catalogueRelease{ID:id+":"+pid+":"+regionID+":"+countryID,Platform:platform,Region:region,Country:country,ReleaseDate:ptr(date),Label:strings.TrimSpace(strings.Join([]string{region,country,platform,date}," "))})}
- out=append(out,catalogueCandidate{Provider:"thegamesdb",ExternalID:id,Title:title,Description:field(g,"overview"),ReleaseDate:ptr(date),SourceURL:"https://thegamesdb.net/game.php?id="+url.QueryEscape(id),Platforms:platforms(platform),Releases:rel});if len(out)>=limit{break}}
- return out,nil
+func (h *CatalogueHandler) searchTheGamesDB(ctx context.Context, q string, limit int) ([]catalogueCandidate, error) {
+ key := strings.TrimSpace(os.Getenv("THEGAMESDB_API_KEY"))
+ if key == "" { return nil, fmt.Errorf("TheGamesDB API key is not configured") }
+ p := url.Values{
+  "apikey": {key},
+  "name": {q},
+  "fields": {"overview,publishers,genres,platform"},
+  "include": {"platform,boxart"},
+ }
+ data, err := h.getJSON(ctx, "thegamesdb", "https://api.thegamesdb.net/v1.1/Games/ByGameName", p)
+ if err != nil { return nil, err }
+ if code := sval(data["code"]); code != "" && code != "200" {
+  status := field(data, "status")
+  if status == "" { status = "provider rejected the request" }
+  return nil, fmt.Errorf("TheGamesDB API error %s: %s", code, status)
+ }
+
+ h.loadTheGamesDBLookups(ctx, key)
+ games, _ := mval(data["data"])["games"].([]any)
+ platformData := mval(mval(mval(data["include"])["platform"])["data"])
+ boxart := mval(mval(data["include"])["boxart"])
+ boxartBase := mval(boxart["base_url"])
+ imageBase := field(boxartBase, "medium")
+ if imageBase == "" { imageBase = field(boxartBase, "original") }
+ boxartData := mval(boxart["data"])
+
+ out := make([]catalogueCandidate, 0, len(games))
+ for _, raw := range games {
+  g := mval(raw)
+  id := field(g, "id")
+  title := field(g, "game_title")
+  if id == "" || title == "" { continue }
+
+  platformID := field(g, "platform")
+  platform := field(mval(platformData[platformID]), "name")
+  if platform == "" { platform = platformID }
+
+  date := field(g, "release_date")
+  regionID := field(g, "region_id")
+  countryID := field(g, "country_id")
+  region := tgdbLookups.regions[regionID]
+  country := tgdbLookups.countries[countryID]
+  if region == "" && regionID != "" { region = "Region " + regionID }
+  if country == "" && countryID != "" { country = "Country " + countryID }
+
+  releases := []catalogueRelease{}
+  if platform != "" || date != "" || region != "" || country != "" {
+   releases = append(releases, catalogueRelease{
+    ID: id + ":" + platformID + ":" + regionID + ":" + countryID,
+    Platform: platform, Region: region, Country: country,
+    ReleaseDate: ptr(date),
+    Label: strings.TrimSpace(strings.Join([]string{region, country, platform, date}, " ")),
+   })
+  }
+
+  artworkURL := ""
+  images, _ := boxartData[id].([]any)
+  for _, image := range images {
+   item := mval(image)
+   if field(item, "side") == "front" || artworkURL == "" {
+    filename := field(item, "filename")
+    if filename != "" && imageBase != "" {
+     artworkURL = strings.TrimRight(imageBase, "/") + "/" + strings.TrimLeft(filename, "/")
+     if field(item, "side") == "front" { break }
+    }
+   }
+  }
+
+  out = append(out, catalogueCandidate{
+   Provider: "thegamesdb", ExternalID: id, Title: title,
+   Description: field(g, "overview"), ReleaseDate: ptr(date),
+   ArtworkURL: artworkURL,
+   SourceURL: "https://thegamesdb.net/game.php?id=" + url.QueryEscape(id),
+   Platforms: platforms(platform), Releases: releases,
+  })
+  if len(out) >= limit { break }
+ }
+ return out, nil
 }
+
 func (h *CatalogueHandler) searchMobyGames(ctx context.Context,q string,limit int)([]catalogueCandidate,error){
  key:=strings.TrimSpace(os.Getenv("MOBYGAMES_API_KEY"));if key==""{return nil,fmt.Errorf("MobyGames API key is not configured")}
  p:=url.Values{"api_key":{key},"title":{q},"limit":{strconv.Itoa(limit)},"format":{"normal"},"fuzzy":{"true"}}
