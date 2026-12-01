@@ -105,19 +105,10 @@ func lookupNames(data map[string]any, collection string) map[string]string {
 }
 func (h *CatalogueHandler) loadTheGamesDBLookups(ctx context.Context, key string) {
  tgdbLookups.Do(func() {
-  var wg sync.WaitGroup
-  wg.Add(2)
-  go func() {
-   defer wg.Done()
-   data, err := h.getJSON(ctx, "thegamesdb-regions", "https://api.thegamesdb.net/v1/Regions", url.Values{"apikey": {key}})
-   if err == nil { tgdbLookups.regions = lookupNames(data, "regions") }
-  }()
-  go func() {
-   defer wg.Done()
-   data, err := h.getJSON(ctx, "thegamesdb-countries", "https://api.thegamesdb.net/v1/Countries", url.Values{"apikey": {key}})
-   if err == nil { tgdbLookups.countries = lookupNames(data, "countries") }
-  }()
-  wg.Wait()
+  regionData, regionErr := h.getJSON(ctx, "thegamesdb", "https://api.thegamesdb.net/v1/Regions", url.Values{"apikey": {key}})
+  if regionErr == nil { tgdbLookups.regions = lookupNames(regionData, "regions") }
+  countryData, countryErr := h.getJSON(ctx, "thegamesdb", "https://api.thegamesdb.net/v1/Countries", url.Values{"apikey": {key}})
+  if countryErr == nil { tgdbLookups.countries = lookupNames(countryData, "countries") }
  })
 }
 
