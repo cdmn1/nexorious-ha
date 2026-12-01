@@ -8,18 +8,19 @@ ARG NEXORIOUS_UPSTREAM_VERSION=0.102.0
 USER root
 
 RUN apk add --no-cache bash jq postgresql18 postgresql18-contrib su-exec openssl \
-    && mkdir -p /data/postgres /data/runtime /app/storage/backups \
+    && mkdir -p /data/postgres /data/runtime /data/storage/backups \
     && chown -R postgres:postgres /data/postgres \
-    && chown -R nexorious:nexorious /data/runtime /app/storage
+    && chown -R nexorious:nexorious /data/runtime /data/storage
 
 COPY run.sh /run.sh
 RUN chmod 0755 /run.sh
 
 ENV PORT=8000 \
-    STORAGE_PATH=/app/storage \
-    BACKUP_PATH=/app/storage/backups \
+    STORAGE_PATH=/data/storage \
+    BACKUP_PATH=/data/storage/backups \
     LEGENDARY_WORK_DIR=/data/runtime/legendary \
     LOG_LEVEL=info \
+    HA_ADDON_VERSION=${BUILD_VERSION} \
     NEXORIOUS_UPSTREAM_VERSION=${NEXORIOUS_UPSTREAM_VERSION}
 
 LABEL io.hass.version="0.102.0-ha01" \
