@@ -3,7 +3,7 @@ version: 0.102.0-ha01
 slug: nexorious
 description: Self-hosted video game collection manager with bundled PostgreSQL
 url: https://github.com/cdmn1/nexorious-ha
-image: ghcr.io/cdmn1/nexorious-ha-{arch}
+image: ghcr.io/cdmn1/nexorious-ha
 arch:
   - amd64
   - aarch64
