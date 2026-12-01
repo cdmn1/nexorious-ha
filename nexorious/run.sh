@@ -24,6 +24,14 @@ stop_services() {
 }
 trap stop_services EXIT TERM INT
 
+log " _   _ _______  __  __  ____  _____  _____  _____  _   _  _____"
+log "| \\ | | ____\\ \\/ / |  _ \\/ ___|/ _ \\ / _ \\| | | |/ ____|"
+log "|  \\| |  _|  \\  /  | |_) \\___ \\ | | | | | | | | | | (___"
+log "| |\\  | |___ /  \\  |  _ < ___) | |_| | |_| | |_| |\\___ \\"
+log "|_| \\_|_____/_/\\_\\ |_| \\_\\____/ \\___/ \\___/ \\___/|_____|"
+log "NEXORIOUS-HA version ${HA_ADDON_VERSION:-unknown} (upstream ${NEXORIOUS_UPSTREAM_VERSION:-unknown})"
+log "Starting Home Assistant add-on..."
+
 mkdir -p "$PGDATA" "$RUNTIME_DIR" /data/storage/backups "$LEGENDARY_WORK_DIR"
 if [[ -f /data/options.json ]]; then
   IGDB_CLIENT_ID="$(jq -r '.igdb_client_id // ""' /data/options.json)"
