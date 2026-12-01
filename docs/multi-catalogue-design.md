@@ -50,8 +50,9 @@ The add page offers a provider selector (IGDB, TheGamesDB, MobyGames,
 PriceCharting). Search results identify their source and show platform and
 release-region hints when available. Selecting a result leads to a release
 selection step when multiple regional/platform editions exist. The selected
-release is saved with the catalogue game and the user can then add their owned
-copy to the library.
+release is saved with the catalogue game and linked to the user's collection
+entry, so different users can associate different physical editions without
+changing the shared catalogue record.
 
 ### Provider-specific notes
 
@@ -60,12 +61,13 @@ copy to the library.
   country filters; fetch details and box art using its documented endpoints.
 - **MobyGames:** new integrations use API v2. Fetch platform/release details
   separately from the base game result; respect subscription request limits.
-- **PriceCharting:** API access requires a paid subscription and is limited to
-  one request per second. The API/CSV data is licensed for internal use only,
-  must not be exposed to third parties without a commercial agreement, and
-  gathered data must be purged after the subscription ends. Keep this provider
-  optional, do not make it a dependency for basic catalogue use, and do not
-  present PriceCharting values as public/shared metadata.
+- **PriceCharting:** use public, unauthenticated catalogue pages for title,
+  platform/region, release date, publisher/developer, genre, model/product code,
+  UPC/EAN, description and artwork where those fields are openly displayed.
+  Do not call the paid API, require an account, collect price/valuation fields,
+  or store/display pricing data. Keep PriceCharting attribution and a source
+  link with imported records. The official terms separately restrict Price Data;
+  this adapter deliberately excludes those fields.
 
 ## Implementation sequence
 
@@ -75,10 +77,10 @@ copy to the library.
 2. Add provider configuration and server-side adapter interfaces.
 3. Add provider-neutral catalogue source and release schema migrations. Ensure
    upgrades are additive and existing IGDB IDs/library links remain valid.
-4. Implement TheGamesDB, MobyGames and PriceCharting adapters with tests and
-   rate limiting.
-5. Add provider selection, common result rendering, and release selection to
-   the add-game flow.
+4. Implement TheGamesDB and MobyGames API adapters, plus a public
+   metadata-only PriceCharting page adapter with no price fields.
+5. Add provider selection, common result rendering, release selection, and a
+   user-collection-to-release association.
 6. Verify migration from an existing database, manual game creation, PAL/JPN
    edition separation, and backup/restore before publishing a test image.
 
