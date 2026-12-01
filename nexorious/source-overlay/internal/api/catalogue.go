@@ -132,7 +132,7 @@ func (h *CatalogueHandler) HandleImport(c *echo.Context) error {
   if err==nil{return nil}
   if !errors.Is(err,sql.ErrNoRows) { return err }
   var date any
-  if len(g.ReleaseDate)>=10 {date=g.ReleaseDate[:10]}
+  if g.ReleaseDate!=nil && len(*g.ReleaseDate)>=10 {date=(*g.ReleaseDate)[:10]}
   if err:=tx.NewRaw("INSERT INTO games (id,title,description,release_date,cover_art_url,last_updated,created_at) VALUES (nextval('games_catalogue_id_seq')::integer,?,?,?,?,now(),now()) RETURNING id",g.Title,nullIfEmpty(g.Description),date,nullIfEmpty(g.ArtworkURL)).Scan(ctx,&gameID);err!=nil{return err}
   if _,err:=tx.NewRaw("INSERT INTO game_catalogue_sources (game_id,provider,external_id,source_url) VALUES (?,?,?,?)",gameID,g.Provider,g.ExternalID,nullIfEmpty(g.SourceURL)).Exec(ctx);err!=nil{return err}
   for _,r:=range g.Releases{
