@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.102.0-ha04
+
+- Show a prominent NEXORIOUS-HA ASCII startup banner with the HA build and upstream version.
+
+
 ## 0.102.0-ha03
 
 - Print the PostgreSQL startup log in Home Assistant logs if the database fails to start.
