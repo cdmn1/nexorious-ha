@@ -22,10 +22,10 @@ The version format is `<upstream-version>-haNN`. Increment `haNN` for Home Assis
 
 ## Installation
 
-1. In Home Assistant, open **Settings → Add-ons → Add-on Store**.
+1. In Home Assistant, open **Settings → Apps → Install app**.
 2. Open the menu and choose **Repositories**.
 3. Add `https://github.com/cdmn1/nexorious-ha`.
-4. Find **Nexorious**, install it, and start it.
+4. Find **Nexorious** in the repository section, install it, and start it.
 5. Open it from the Home Assistant sidebar.
 
 ## Configuration
