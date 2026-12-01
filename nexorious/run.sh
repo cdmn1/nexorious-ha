@@ -12,7 +12,7 @@ APP_PID=""
 BACKUP_SERVER_PID=""
 
 log() {
-  printf '%s [nexorious-ha] %s\\n' "$(date '+%Y/%m/%d %H:%M:%S')" "$*"
+  printf '%s [nexorious-ha] %s\n' "$(date '+%Y/%m/%d %H:%M:%S')" "$*"
 }
 
 stop_services() {
@@ -90,7 +90,7 @@ if ! su-exec postgres pg_ctl -D "$PGDATA" -l "$PGLOG" -w start; then
   exit 1
 fi
 
-su-exec postgres psql -d postgres -v ON_ERROR_STOP=1 \\
+su-exec postgres psql -d postgres -v ON_ERROR_STOP=1 \
   -c "ALTER ROLE postgres WITH PASSWORD '$POSTGRES_PASSWORD';"
 if ! su-exec postgres psql -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = 'nexorious'" | grep -q 1; then
   log "Creating Nexorious database..."
