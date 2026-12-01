@@ -85,14 +85,51 @@ func field(m map[string]any,k string)string{return strings.TrimSpace(sval(m[k]))
 func ptr(s string)*string{if s==""{return nil};return &s}
 func platforms(s string)[]string{if s==""{return nil};return []string{s}}
 
+var tgdbLookups = struct {
+ sync.Once
+ regions map[string]string
+ countries map[string]string
+}{regions: map[string]string{}, countries: map[string]string{}}
+
+func lookupNames(data map[string]any, collection string) map[string]string {
+ out := map[string]string{}
+ records := mval(mval(data["data"])[collection])
+ for id, raw := range records {
+  item := mval(raw)
+  name := field(item, "name")
+  if name == "" { name = field(item, "region_name") }
+  if name == "" { name = field(item, "country_name") }
+  if name != "" { out[id] = name }
+ }
+ return out
+}
+func (h *CatalogueHandler) loadTheGamesDBLookups(ctx context.Context, key string) {
+ tgdbLookups.Do(func() {
+  var wg sync.WaitGroup
+  wg.Add(2)
+  go func() {
+   defer wg.Done()
+   data, err := h.getJSON(ctx, "thegamesdb-regions", "https://api.thegamesdb.net/v1/Regions", url.Values{"apikey": {key}})
+   if err == nil { tgdbLookups.regions = lookupNames(data, "regions") }
+  }()
+  go func() {
+   defer wg.Done()
+   data, err := h.getJSON(ctx, "thegamesdb-countries", "https://api.thegamesdb.net/v1/Countries", url.Values{"apikey": {key}})
+   if err == nil { tgdbLookups.countries = lookupNames(data, "countries") }
+  }()
+  wg.Wait()
+ })
+}
+
 func (h *CatalogueHandler) searchTheGamesDB(ctx context.Context,q string,limit int)([]catalogueCandidate,error){
  key:=strings.TrimSpace(os.Getenv("THEGAMESDB_API_KEY"));if key==""{return nil,fmt.Errorf("TheGamesDB API key is not configured")}
  p:=url.Values{"apikey":{key},"name":{q},"fields":{"overview,publishers,genres,platform"},"include":{"platform,boxart"}}
  data,err:=h.getJSON(ctx,"thegamesdb","https://api.thegamesdb.net/v1.1/Games/ByGameName",p);if err!=nil{return nil,err}
+ h.loadTheGamesDBLookups(ctx,key)
  games:=mval(mval(data["data"])["games"]); plat:=mval(mval(mval(data["include"])["platform"])["data"])
  out:=[]catalogueCandidate{}
  for id,raw:=range games{g:=mval(raw);title:=field(g,"game_title");if title==""{continue};pid:=field(g,"platform");platform:=field(mval(plat[pid]),"name");if platform==""{platform=pid}
- date:=field(g,"release_date");rel:=[]catalogueRelease{};if platform!=""||date!=""{rel=append(rel,catalogueRelease{ID:id+":"+pid,Platform:platform,ReleaseDate:ptr(date),Label:strings.TrimSpace(platform+" "+date)})}
+ date:=field(g,"release_date");regionID:=field(g,"region_id");countryID:=field(g,"country_id");region:=tgdbLookups.regions[regionID];country:=tgdbLookups.countries[countryID];if region==""&&regionID!=""{region="Region "+regionID};if country==""&&countryID!=""{country="Country "+countryID};rel:=[]catalogueRelease{};if platform!=""||date!=""||region!=""||country!=""{rel=append(rel,catalogueRelease{ID:id+":"+pid+":"+regionID+":"+countryID,Platform:platform,Region:region,Country:country,ReleaseDate:ptr(date),Label:strings.TrimSpace(strings.Join([]string{region,country,platform,date}," "))})}
  out=append(out,catalogueCandidate{Provider:"thegamesdb",ExternalID:id,Title:title,Description:field(g,"overview"),ReleaseDate:ptr(date),SourceURL:"https://thegamesdb.net/game.php?id="+url.QueryEscape(id),Platforms:platforms(platform),Releases:rel});if len(out)>=limit{break}}
  return out,nil
 }
