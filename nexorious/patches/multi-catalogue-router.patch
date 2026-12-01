@@ -9,6 +9,7 @@ diff --git a/internal/api/router.go b/internal/api/router.go
 +		gamesGroup.GET("/catalogue/providers", catalogueHandler.HandleProviders)
 +		gamesGroup.POST("/catalogue/search", catalogueHandler.HandleSearch)
 +		gamesGroup.POST("/catalogue/import", catalogueHandler.HandleImport)
++		gamesGroup.POST("/catalogue/collection-release", catalogueHandler.HandleAttachRelease)
  		gamesGroup.GET("", gh.HandleListGames)
  		gamesGroup.POST("/metadata/refresh-job", gh.HandleStartMetadataRefreshJob)
  		gamesGroup.POST("/store-links/refresh-job", gh.HandleStartStoreLinkRefreshJob)
