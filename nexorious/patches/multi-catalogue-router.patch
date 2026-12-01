@@ -1,7 +1,7 @@
 diff --git a/internal/api/router.go b/internal/api/router.go
 --- a/internal/api/router.go
 +++ b/internal/api/router.go
-@@ -421,9 +421,12 @@
+@@ -421,6 +421,9 @@
  		// Games routes (all auth-protected)
  		gh := NewGamesHandler(db, igdbClient, cfg, riverClient, lifecycle)
 +		catalogueHandler := NewCatalogueHandler()

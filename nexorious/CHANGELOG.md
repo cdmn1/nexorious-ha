@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.102.0-ha13
+
+- Correct the provider router patch hunk and enforce a one-request-per-second minimum interval per catalogue provider.
+
+
 ## 0.102.0-ha12
 
 - Add provider discovery and search endpoints for TheGamesDB, MobyGames, and PriceCharting.

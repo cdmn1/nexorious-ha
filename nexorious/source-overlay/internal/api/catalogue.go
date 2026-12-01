@@ -65,7 +65,7 @@ func (h *CatalogueHandler) HandleSearch(c *echo.Context) error {
 }
 var catalogueLimiter=struct{sync.Mutex; last map[string]time.Time}{last:map[string]time.Time{}}
 func (h *CatalogueHandler) getJSON(ctx context.Context,provider,endpoint string,p url.Values)(map[string]any,error){
- catalogueLimiter.Lock(); wait:=time.Second-time.Since(catalogueLimiter.last[provider]); if wait<0{wait=0}; catalogueLimiter.last[provider]=time.Now().Add(wait); catalogueLimiter.Unlock()
+ catalogueLimiter.Lock(); now:=time.Now(); wait:=time.Until(catalogueLimiter.last[provider].Add(time.Second)); if wait<0{wait=0}; catalogueLimiter.last[provider]=now.Add(wait); catalogueLimiter.Unlock()
  if wait>0 {t:=time.NewTimer(wait);defer t.Stop();select{case <-ctx.Done():return nil,ctx.Err();case <-t.C:}}
  u,err:=url.Parse(endpoint);if err!=nil{return nil,err};u.RawQuery=p.Encode()
  req,err:=http.NewRequestWithContext(ctx,http.MethodGet,u.String(),nil);if err!=nil{return nil,err};req.Header.Set("Accept","application/json")
