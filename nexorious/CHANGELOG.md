@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.102.0-ha07
+
+- Add a read-only backup browser in the Home Assistant sidebar, protected by Home Assistant Ingress authentication.
+- Allow browsing backup folders and downloading backup files without exposing a separate unauthenticated network port.
+- Keep the existing Nexorious web interface on its current direct HTTP address.
+
 ## 0.102.0-ha06
 
 - Replace Ingress with direct HTTP access because the upstream Nexorious frontend uses root-relative routes and assets that do not support Home Assistant's changing Ingress path.

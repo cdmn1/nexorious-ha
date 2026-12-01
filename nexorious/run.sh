@@ -9,9 +9,10 @@ KEY_FILE="$RUNTIME_DIR/db-encryption-key"
 PGLOG="$PGDATA/postgres.log"
 PGPORT=5432
 APP_PID=""
+BACKUP_SERVER_PID=""
 
 log() {
-  printf '%s [nexorious-ha] %s\n' "$(date '+%Y/%m/%d %H:%M:%S')" "$*"
+  printf '%s [nexorious-ha] %s\\n' "$(date '+%Y/%m/%d %H:%M:%S')" "$*"
 }
 
 stop_services() {
@@ -19,6 +20,10 @@ stop_services() {
   if [[ -n "$APP_PID" ]] && kill -0 "$APP_PID" 2>/dev/null; then
     kill -TERM "$APP_PID" 2>/dev/null || true
     wait "$APP_PID" 2>/dev/null || true
+  fi
+  if [[ -n "$BACKUP_SERVER_PID" ]] && kill -0 "$BACKUP_SERVER_PID" 2>/dev/null; then
+    kill -TERM "$BACKUP_SERVER_PID" 2>/dev/null || true
+    wait "$BACKUP_SERVER_PID" 2>/dev/null || true
   fi
   su-exec postgres pg_ctl -D "$PGDATA" -m fast -w stop >/dev/null 2>&1 || true
 }
@@ -85,7 +90,7 @@ if ! su-exec postgres pg_ctl -D "$PGDATA" -l "$PGLOG" -w start; then
   exit 1
 fi
 
-su-exec postgres psql -d postgres -v ON_ERROR_STOP=1 \
+su-exec postgres psql -d postgres -v ON_ERROR_STOP=1 \\
   -c "ALTER ROLE postgres WITH PASSWORD '$POSTGRES_PASSWORD';"
 if ! su-exec postgres psql -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = 'nexorious'" | grep -q 1; then
   log "Creating Nexorious database..."
@@ -112,6 +117,10 @@ export MCP_ENABLED="${MCP_ENABLED:-true}"
 export UPDATE_CHECK_ENABLED="${UPDATE_CHECK_ENABLED:-true}"
 export IGDB_CLIENT_ID="${IGDB_CLIENT_ID:-}"
 export IGDB_CLIENT_SECRET="${IGDB_CLIENT_SECRET:-}"
+
+log "Starting Home Assistant backup browser on the authenticated Ingress panel..."
+python3 /backup_server.py &
+BACKUP_SERVER_PID=$!
 
 log "Starting Nexorious ${NEXORIOUS_UPSTREAM_VERSION} (HA build ${HA_ADDON_VERSION})..."
 log "Database is local and persistent; application migrations are applied at startup."
