@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.102.0-ha09
+
+- Make backup path option loading resilient to absent, empty, or whitespace-padded values.
+- Log the resolved path before validation and distinguish invalid paths from an unavailable `/share` mount.
+
 ## 0.102.0-ha08
 
 - Restore the standard Nexorious web interface; remove the separate backup directory-listing server and its Ingress panel.
