@@ -24,7 +24,7 @@ stop_services() {
 }
 trap stop_services EXIT TERM INT
 
-mkdir -p "$PGDATA" "$RUNTIME_DIR" /app/storage/backups "$LEGENDARY_WORK_DIR"
+mkdir -p "$PGDATA" "$RUNTIME_DIR" /data/storage/backups "$LEGENDARY_WORK_DIR"
 # Home Assistant stores add-on options in /data/options.json. Export them as
 # environment variables expected by the upstream Nexorious process.
 if [[ -f /data/options.json ]]; then
@@ -36,7 +36,7 @@ if [[ -f /data/options.json ]]; then
   export IGDB_CLIENT_ID IGDB_CLIENT_SECRET LOG_LEVEL MCP_ENABLED UPDATE_CHECK_ENABLED
 fi
 chown -R postgres:postgres "$PGDATA"
-chown -R nexorious:nexorious "$RUNTIME_DIR" /app/storage "$LEGENDARY_WORK_DIR"
+chown -R nexorious:nexorious "$RUNTIME_DIR" /data/storage "$LEGENDARY_WORK_DIR"
 
 if [[ ! -s "$PASSWORD_FILE" ]]; then
   openssl rand -hex 32 > "$PASSWORD_FILE"
@@ -86,15 +86,15 @@ if ! su-exec nexorious /app/nexorious ensure-db-role; then
 fi
 
 export PORT=8000
-export STORAGE_PATH=/app/storage
-export BACKUP_PATH=/app/storage/backups
+export STORAGE_PATH=/data/storage
+export BACKUP_PATH=/data/storage/backups
 export LOG_LEVEL="${LOG_LEVEL:-info}"
 export MCP_ENABLED="${MCP_ENABLED:-true}"
 export UPDATE_CHECK_ENABLED="${UPDATE_CHECK_ENABLED:-true}"
 export IGDB_CLIENT_ID="${IGDB_CLIENT_ID:-}"
 export IGDB_CLIENT_SECRET="${IGDB_CLIENT_SECRET:-}"
 
-log "Starting Nexorious ${NEXORIOUS_UPSTREAM_VERSION} (HA build 0.102.0-ha01)..."
+log "Starting Nexorious ${NEXORIOUS_UPSTREAM_VERSION} (HA build ${HA_ADDON_VERSION})..."
 log "Database is local and persistent; application migrations are applied at startup."
 su-exec nexorious /app/nexorious serve --migrate &
 APP_PID=$!
